@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import AuthPage from "./pages/AuthPage.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
+import ResetPasswordPage from "./pages/ResetPasswordPage.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
 
 const PrivateRoute = ({ children }) => {
@@ -30,6 +31,14 @@ function App() {
         element={
           <PublicRoute>
             <AuthPage />
+          </PublicRoute>
+        }
+      />
+      <Route
+        path="/reset-password"
+        element={
+          <PublicRoute>
+            <ResetPasswordPage />
           </PublicRoute>
         }
       />

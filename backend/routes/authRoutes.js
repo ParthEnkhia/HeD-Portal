@@ -1,7 +1,9 @@
+import crypto from "node:crypto";
 import express from "express";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import { protect, requireRole } from "../middleware/authMiddleware.js";
+import { sendPasswordResetEmail } from "../utils/mailer.js";
 
 const router = express.Router();
 
@@ -102,8 +104,9 @@ router.post("/signup", async (req, res) => {
 router.post("/signin", async (req, res) => {
   try {
     const { email, password } = req.body;
+    const normalizedEmail = String(email || "").trim().toLowerCase();
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({ message: "Invalid email or password" });
     }
@@ -120,6 +123,88 @@ router.post("/signin", async (req, res) => {
     }
 
     sendAuthResponse(res, user);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+router.post("/forgot-password", async (req, res) => {
+  try {
+    const normalizedEmail = String(req.body?.email || "").trim().toLowerCase();
+    if (!normalizedEmail) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    const user = await User.findOne({ email: normalizedEmail });
+    if (!user) {
+      return res.status(404).json({ message: "No account found with that email" });
+    }
+
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex");
+
+    user.resetPasswordToken = hashedToken;
+    user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
+    await user.save({ validateBeforeSave: false });
+
+    const fallbackClientUrl = (process.env.CLIENT_URL || "http://localhost:5173")
+      .split(",")[0]
+      .trim();
+    const clientUrl = req.headers.origin || fallbackClientUrl;
+    const resetUrl = `${clientUrl.replace(/\/$/, "")}/reset-password?token=${rawToken}`;
+
+    const mailResult = await sendPasswordResetEmail({
+      to: user.email,
+      name: user.name,
+      resetUrl
+    });
+
+    const response = {
+      message: "Password reset email sent. Check your inbox for the link to set your new password."
+    };
+
+    if (process.env.NODE_ENV !== "production" && mailResult.previewUrl) {
+      response.previewUrl = mailResult.previewUrl;
+    }
+
+    res.json(response);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+router.post("/reset-password", async (req, res) => {
+  try {
+    const { token, newPassword, confirmPassword } = req.body || {};
+
+    if (!token || !newPassword || !confirmPassword) {
+      return res.status(400).json({ message: "Reset token, new password, and confirm password are required" });
+    }
+
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({ message: "New password must be at least 6 characters" });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({ message: "New password and confirm password do not match" });
+    }
+
+    const hashedToken = crypto.createHash("sha256").update(String(token)).digest("hex");
+    const user = await User.findOne({
+      resetPasswordToken: hashedToken,
+      resetPasswordExpires: { $gt: new Date() }
+    });
+
+    if (!user) {
+      return res.status(400).json({ message: "Reset link is invalid or has expired" });
+    }
+
+    user.password = newPassword;
+    user.resetPasswordToken = null;
+    user.resetPasswordExpires = null;
+    await user.save();
+
+    res.json({ message: "Password updated successfully. You can now sign in with your new password." });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

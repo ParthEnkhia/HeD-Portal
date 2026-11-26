@@ -1,5 +1,6 @@
 import { Building2 } from "lucide-react";
 import { useState } from "react";
+import api from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 
 const initialForm = {
@@ -15,6 +16,7 @@ const AuthPage = () => {
   const [form, setForm] = useState(initialForm);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [previewUrl, setPreviewUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const { authenticate } = useAuth();
 
@@ -29,15 +31,26 @@ const AuthPage = () => {
     setMode(nextMode);
     setError("");
     setNotice("");
+    setPreviewUrl("");
   };
 
   const submitForm = async (event) => {
     event.preventDefault();
     setError("");
     setNotice("");
+    setPreviewUrl("");
     setSubmitting(true);
 
     try {
+      if (mode === "forgot") {
+        const { data } = await api.post("/auth/forgot-password", { email: form.email });
+        setNotice(data.message || "Password reset email sent. Check your inbox.");
+        if (data.previewUrl) {
+          setPreviewUrl(data.previewUrl);
+        }
+        return;
+      }
+
       const result = await authenticate(mode, form);
 
       if (result?.pendingApproval) {
@@ -75,16 +88,20 @@ const AuthPage = () => {
         <div className="w-full max-w-md">
           <div className="mb-6 text-center">
             <h1 className="text-2xl font-bold text-brand-ink">
-              {mode === "signin" ? "Sign in to your account" : "Create an account"}
+              {mode === "signin"
+                ? "Sign in to your account"
+                : mode === "signup"
+                  ? "Create an account"
+                  : "Reset your password"}
             </h1>
           </div>
 
           <div className="rounded border border-brand-line bg-brand-paper p-6 shadow-soft sm:p-8">
             <div className="mb-7 grid grid-cols-2 border-b border-brand-line">
               <button
-                aria-pressed={mode === "signin"}
+                aria-pressed={mode === "signin" || mode === "forgot"}
                 className={`border-b-2 px-4 py-3 text-sm font-semibold transition ${
-                  mode === "signin"
+                  mode === "signin" || mode === "forgot"
                     ? "border-brand-coral text-brand-ink"
                     : "border-transparent text-brand-muted hover:text-brand-ink"
                 }`}
@@ -108,6 +125,12 @@ const AuthPage = () => {
             </div>
 
             <form className="space-y-5" onSubmit={submitForm}>
+              {mode === "forgot" && (
+                <p className="text-sm text-brand-muted">
+                  Enter your registered email address and we will send you a link to set a new password.
+                </p>
+              )}
+
               {mode === "signup" && (
                 <label className="block">
                   <span className="text-sm font-medium text-brand-ink">Full name</span>
@@ -135,19 +158,32 @@ const AuthPage = () => {
                 />
               </label>
 
-              <label className="block">
-                <span className="text-sm font-medium text-brand-ink">Password</span>
-                <input
-                  autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                  className="mt-1.5 w-full rounded border border-brand-line bg-brand-input px-3.5 py-3 text-sm outline-none transition focus:border-brand-coral focus:ring-2 focus:ring-brand-blush"
-                  minLength={6}
-                  name="password"
-                  onChange={updateForm}
-                  required
-                  type="password"
-                  value={form.password}
-                />
-              </label>
+              {mode !== "forgot" && (
+                <label className="block">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-brand-ink">Password</span>
+                    {mode === "signin" && (
+                      <button
+                        className="text-xs font-medium text-brand-coral transition hover:text-brand-coralDark"
+                        onClick={() => changeMode("forgot")}
+                        type="button"
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                    className="mt-1.5 w-full rounded border border-brand-line bg-brand-input px-3.5 py-3 text-sm outline-none transition focus:border-brand-coral focus:ring-2 focus:ring-brand-blush"
+                    minLength={6}
+                    name="password"
+                    onChange={updateForm}
+                    required
+                    type="password"
+                    value={form.password}
+                  />
+                </label>
+              )}
 
               {mode === "signup" && (
                 <div>
@@ -200,7 +236,17 @@ const AuthPage = () => {
 
               {notice && (
                 <div className="rounded border border-brand-line bg-brand-blush px-3 py-2 text-sm text-brand-coralDark">
-                  {notice}
+                  <p>{notice}</p>
+                  {previewUrl && (
+                    <a
+                      className="mt-1.5 inline-block font-semibold underline hover:text-brand-ink"
+                      href={previewUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      Open test email preview
+                    </a>
+                  )}
                 </div>
               )}
 
@@ -209,8 +255,24 @@ const AuthPage = () => {
                 disabled={submitting}
                 type="submit"
               >
-                {submitting ? "Please wait..." : mode === "signin" ? "Sign in" : "Create account"}
+                {submitting
+                  ? "Please wait..."
+                  : mode === "signin"
+                    ? "Sign in"
+                    : mode === "signup"
+                      ? "Create account"
+                      : "Send reset email"}
               </button>
+
+              {mode === "forgot" && (
+                <button
+                  className="w-full rounded border border-brand-line px-4 py-2.5 text-sm font-medium text-brand-muted transition hover:border-brand-coral hover:text-brand-ink"
+                  onClick={() => changeMode("signin")}
+                  type="button"
+                >
+                  Back to Sign in
+                </button>
+              )}
             </form>
           </div>
         </div>
