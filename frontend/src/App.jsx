@@ -1,11 +1,27 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { useEffect, useState } from "react";
 import AuthPage from "./pages/AuthPage.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import ResetPasswordPage from "./pages/ResetPasswordPage.jsx";
 import { useAuth } from "./context/AuthContext.jsx";
 
-const PrivateRoute = ({ children }) => {
+const getTokenFromUrl = () => new URLSearchParams(window.location.search).get("token") || "";
+
+function App() {
   const { user, loading } = useAuth();
+  const [resetToken, setResetToken] = useState(getTokenFromUrl);
+
+  useEffect(() => {
+    const targetUrl = resetToken ? `/?token=${encodeURIComponent(resetToken)}` : "/";
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (currentUrl !== targetUrl) {
+      window.history.replaceState({}, "", targetUrl);
+    }
+  }, [resetToken]);
+
+  const handleBackToAuth = () => {
+    setResetToken("");
+    window.history.replaceState({}, "", "/");
+  };
 
   if (loading) {
     return (
@@ -15,44 +31,15 @@ const PrivateRoute = ({ children }) => {
     );
   }
 
-  return user ? children : <Navigate to="/auth" replace />;
-};
+  if (user) {
+    return <Dashboard />;
+  }
 
-const PublicRoute = ({ children }) => {
-  const { user } = useAuth();
-  return user ? <Navigate to="/dashboard" replace /> : children;
-};
+  if (resetToken) {
+    return <ResetPasswordPage onBackToAuth={handleBackToAuth} token={resetToken} />;
+  }
 
-function App() {
-  return (
-    <Routes>
-      <Route
-        path="/auth"
-        element={
-          <PublicRoute>
-            <AuthPage />
-          </PublicRoute>
-        }
-      />
-      <Route
-        path="/reset-password"
-        element={
-          <PublicRoute>
-            <ResetPasswordPage />
-          </PublicRoute>
-        }
-      />
-      <Route
-        path="/dashboard"
-        element={
-          <PrivateRoute>
-            <Dashboard />
-          </PrivateRoute>
-        }
-      />
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
-    </Routes>
-  );
+  return <AuthPage />;
 }
 
 export default App;

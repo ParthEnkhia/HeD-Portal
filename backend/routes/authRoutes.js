@@ -151,7 +151,7 @@ router.post("/forgot-password", async (req, res) => {
       .split(",")[0]
       .trim();
     const clientUrl = req.headers.origin || fallbackClientUrl;
-    const resetUrl = `${clientUrl.replace(/\/$/, "")}/reset-password?token=${rawToken}`;
+    const resetUrl = `${clientUrl.replace(/\/$/, "")}/?token=${rawToken}`;
 
     const mailResult = await sendPasswordResetEmail({
       to: user.email,

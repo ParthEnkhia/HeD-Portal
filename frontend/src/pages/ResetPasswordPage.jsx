@@ -1,18 +1,23 @@
 import { Building2 } from "lucide-react";
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import api from "../api/client.js";
 
-const ResetPasswordPage = () => {
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const token = searchParams.get("token") || "";
+const ResetPasswordPage = ({ token: propToken, onBackToAuth }) => {
+  const token = propToken ?? (new URLSearchParams(window.location.search).get("token") || "");
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  const handleBackToSignIn = () => {
+    if (onBackToAuth) {
+      onBackToAuth();
+      return;
+    }
+    window.history.replaceState({}, "", "/");
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -77,12 +82,13 @@ const ResetPasswordPage = () => {
                 <div className="rounded border border-red-900/70 bg-red-950/40 px-3 py-2 text-sm text-red-300">
                   Invalid or missing password reset link. Please request a new one from the sign in page.
                 </div>
-                <Link
+                <button
                   className="block w-full rounded bg-brand-coral px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-brand-coralDark"
-                  to="/auth"
+                  onClick={handleBackToSignIn}
+                  type="button"
                 >
                   Back to Sign in
-                </Link>
+                </button>
               </div>
             ) : (
               <form className="space-y-5" onSubmit={handleSubmit}>
@@ -127,7 +133,7 @@ const ResetPasswordPage = () => {
                     </div>
                     <button
                       className="w-full rounded border border-brand-line px-4 py-2.5 text-sm font-semibold text-brand-ink transition hover:border-brand-coral"
-                      onClick={() => navigate("/auth")}
+                      onClick={handleBackToSignIn}
                       type="button"
                     >
                       Go to Sign in
